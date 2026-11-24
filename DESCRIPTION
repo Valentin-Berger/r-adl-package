@@ -6,10 +6,10 @@ Authors@R:
 Description: Implements predictive linear discriminant analysis from its
     mathematical formulas, with an R6 class, variable selection, handling
     of categorical predictors and a Shiny application.
-License: `use_mit_license()`, `use_gpl3_license()` or friends to pick a
-    license
+License: MIT + file LICENSE
 Config/roxygen2/version: 8.1.1
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 Imports: 
-    R6
+    R6,
+    stats

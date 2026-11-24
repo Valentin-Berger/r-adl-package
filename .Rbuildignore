@@ -1,3 +1,5 @@
 ^.*\.Rproj$
 ^\.Rproj\.user$
 ^r-adl-package\.Rproj$
+^data-raw$
+^LICENSE\.md$
