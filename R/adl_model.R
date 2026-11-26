@@ -71,6 +71,39 @@ ADL <- R6::R6Class("ADL",
                        self$fitted <- TRUE
                        
                        invisible(self)
+                     },
+                     # Prediction : X = data.frame des variables actives
+                     predict = function(X){
+                       # Verifier si le modèle a été entrainé
+                       if(!self$fitted){
+                         stop("The model must be fitted before making predictions.")
+                       }
+                       # Préparation des données de test
+                       X_test <-prepare_new(X, self$prep)
+                       # Calcul des score discriminants
+                       scores <- compute_score(X_test, 
+                                               self$coefficients, 
+                                               self$constants)
+                       # Détermination des classes
+                       predictions <- predict_class(scores, self$classes)
+                       return(predictions)
+                     },
+                     # Calcul des probabilité d'appartenance aux classes
+                     # X : data.frame des variables actives
+                     predict_proba = function(X){
+                       # Verifier si le modèle à été entrainé
+                       if (!self$fitted) {
+                         stop("The model must be fitted before making predictions.")
+                       }
+                       # Préparation des données de test
+                       X_test <- prepare_new(X, self$prep)
+                       # Calcul des scores discriminants
+                       scores <- compute_score(X_test, 
+                                               self$coefficients, 
+                                               self$constants)
+                       # Calcul des probabilités à partir des scores
+                       proba <-compute_proba(scores)
+                       return(probas)
                      }
                      ,
                      
