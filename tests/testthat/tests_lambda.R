@@ -75,3 +75,31 @@ test_that("cas d'erreur : message clair, jamais un plantage incompréhensible", 
 test_that("Rao avec trop peu d'observations : pas d'erreur, résultat NA", {
   expect_true(is.na(rao_test(-1, n = 5, p = 8, K = 2)$statistic))
 })
+
+# Calcul de référence : formules du livre, sans nos fonctions
+reference_wilks <- function(X, y) {
+  n <- nrow(X); p <- ncol(X); K <- nlevels(y)
+  V <- stats::cov(X)                                              # covariance totale
+  W <- Reduce("+", lapply(levels(y), function(k) {
+    (sum(y == k) - 1) * stats::cov(X[y == k, , drop = FALSE])     # (n_k - 1) * covariance de la classe k
+  })) / (n - K)                                                   # covariance intra-classes
+  lambda <- det((n - K) / n * W) / det((n - 1) / n * V)           # det(Wb) / det(Vb)
+  LB <- -(n - 1 - (p + K) / 2) * log(lambda)                      # Bartlett
+  A <- n - K - (p - K + 2) / 2                                    # termes de Rao
+  denominator <- p^2 + (K - 1)^2 - 5
+  B <- ifelse(denominator > 0, sqrt((p^2 * (K - 1)^2 - 4) / denominator), 1)
+  C <- (p * (K - 1) - 2) / 2
+  FRAO <- ((1 - lambda^(1 / B)) / lambda^(1 / B)) * ((A * B - C) / (p * (K - 1)))
+  c(lambda, LB, FRAO)                                             # Wilks, Bartlett, Rao
+}
+
+test_that("Wilks, Bartlett et Rao concordent avec la référence (penguins)", {
+  skip_if_not_installed("palmerpenguins")                         # ignoré si le package est absent
+  peng <- as.data.frame(palmerpenguins::penguins)
+  peng$year <- NULL                                               # l'année n'est pas une caractéristique
+  res_peng <- suppressWarnings(prepare_train(peng, "species"))    # 11 lignes avec NA supprimées
+
+  ws  <- wilks_summary(res_peng$X, res_peng$y)
+  ref <- reference_wilks(res_peng$X, res_peng$y)
+  expect_equal(ws$statistic, ref, tolerance = 1e-6)               # même ordre : Wilks, Bartlett, Rao
+})
