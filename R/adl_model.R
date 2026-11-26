@@ -98,5 +98,25 @@ ADL <- R6::R6Class("ADL",
                        
                        invisible(self)
                      }
+                     ,
+                     
+                     # Affichage détaillé du modèle
+                     summary = function(digits = 6, ...) {
+                       self$print()
+                       if (!self$fitted) {
+                         return(invisible(self))
+                       }
+                       
+                       cat("\nClass sizes and priors:\n")
+                       print(data.frame(n = self$n_k, prior = round(self$pi_k, digits)))
+                       
+                       cat("\nClass barycenters:\n")
+                       print(round(self$barycenters, digits))
+                       
+                       cat("\nClassification functions:\n")
+                       print(round(rbind(self$coefficients, constant = self$constants), digits))
+                       
+                       invisible(self)
+                     }
                    )
 )
