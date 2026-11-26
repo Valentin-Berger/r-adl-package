@@ -76,7 +76,7 @@ encode_categorical <- function(X, cat_vars, levels_list = NULL) {
   }
   
   if (is.null(levels_list)) {
-    levels_list <- lapply(X[cat_vars], function(v) levels(as.factor(v)))
+    levels_list <- lapply(X[cat_vars], function(v) levels(droplevels(as.factor(v))))
   }
   
   for (var in cat_vars) {
