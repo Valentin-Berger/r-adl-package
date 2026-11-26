@@ -43,8 +43,11 @@ test_that("fit checks that X and y have the same length", {
 })
 
 test_that("fit handles mixed data with missing values (penguins)", {
+  skip_if_not_installed("palmerpenguins")
+  peng <- as.data.frame(palmerpenguins::penguins)
+  
   expect_warning(
-    mp <- ADL$new()$fit(penguins[, -c(1, 8)], penguins$species),
+    mp <- ADL$new()$fit(peng[, -c(1, 8)], peng$species),
     "11 observation"
   )
   expect_equal(mp$n_removed, 11)
