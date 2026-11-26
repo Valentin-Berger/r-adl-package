@@ -104,7 +104,7 @@ print(dim(scores))
 
 # Calcul des probabilités a posteriori
 
-probas <- predict_proba(scores)
+probas <- compute_proba(scores)
 
 cat("\nProbabilités a posteriori :\n")
 print(head(probas))

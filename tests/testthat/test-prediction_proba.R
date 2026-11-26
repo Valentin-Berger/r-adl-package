@@ -34,8 +34,8 @@ test_that("compute_score retourne bien un. objet du bon type et de la bonne long
   expect_length(scores, 3*9)
 })
 
-test_that("predict_proba retourne bien un objet du bon type et de la bonne longueur",{
-  probas <- predict_proba(scores)
+test_that("compute_proba retourne bien un objet du bon type et de la bonne longueur",{
+  probas <- compute_proba(scores)
   expect_type(probas, "double")
   expect_length(probas, 3*9)
 })

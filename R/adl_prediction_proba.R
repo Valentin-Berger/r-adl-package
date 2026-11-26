@@ -6,7 +6,7 @@ compute_score <- function(X ,coefficients, constants){
 }
 
 # Calcule les probabilités à  partir des scores transformé par un softmax
-predict_proba<- function(scores){
+compute_proba<- function(scores){
   probas <- exp(scores)
   probas <- probas/rowSums(probas)
   return(probas)
