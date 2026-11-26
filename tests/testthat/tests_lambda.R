@@ -1,4 +1,4 @@
-# Tests du Lambda de Wilks et des tests de significativité (Ticket #4)
+# Tests du Lambda de Wilks et des tests de significativité
 
 # DATA 1 du livre : 11 individus, 2 variables, 2 classes
 X <- as.matrix(data.frame(X1 = c(0,2,4,6,8, 5,7,9,11,13,4),
