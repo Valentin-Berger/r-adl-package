@@ -72,5 +72,31 @@ ADL <- R6::R6Class("ADL",
                        
                        invisible(self)
                      }
+                     ,
+                     
+                     # Affichage succinct du modèle
+                     print = function(...) {
+                       cat("Linear Discriminant Analysis (adlR)\n")
+                       if (!self$fitted) {
+                         cat("Model not fitted yet: use $fit(X, y).\n")
+                         return(invisible(self))
+                       }
+                       
+                       cat("Classes      :", length(self$classes), "-",
+                           paste(self$classes, collapse = ", "), "\n")
+                       cat("Observations :", self$n_obs)
+                       if (self$n_removed > 0) {
+                         cat(" (", self$n_removed, " removed: missing values)", sep = "")
+                       }
+                       cat("\n")
+                       cat("Variables    :", length(self$prep$vars), "->",
+                           length(self$prep$columns), "columns after encoding\n")
+                       cat("Standardized :", self$standardize, "\n")
+                       cat("Priors       :",
+                           paste0(names(self$pi_k), " = ", round(self$pi_k, 4), collapse = ", "),
+                           "\n")
+                       
+                       invisible(self)
+                     }
                    )
 )
