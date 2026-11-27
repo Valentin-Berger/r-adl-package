@@ -121,6 +121,9 @@ prepare_train <- function(data, target, standardize = FALSE,
   
   xy <- split_xy(data, target)
   xy <- handle_missing(xy$X, xy$y, na_action)
+  if (nlevels(xy$y) < 2) {
+    stop("At least 2 classes are required after removing missing values.")
+  }
   types <- detect_var_types(xy$X)
   enc <- encode_categorical(xy$X, types$categorical)
   X <- enc$X

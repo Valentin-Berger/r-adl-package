@@ -108,3 +108,9 @@ test_that("handle_missing leaves complete data unchanged and can fail", {
   X_na <- data.frame(a = c(1, NA, 3))
   expect_error(handle_missing(X_na, y, na_action = "fail"), "missing values")
 })
+test_that("prepare_train requires 2 classes after removing missing values", {
+  df <- data.frame(a = c(1, 2, NA, 4, 5), cl = c("k", "k", "l", "k", "k"))
+  
+  expect_error(suppressWarnings(prepare_train(df, "cl")), "At least 2 classes")
+  expect_error(suppressWarnings(ADL$new()$fit(df["a"], df$cl)), "At least 2 classes")
+})
