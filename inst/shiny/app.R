@@ -16,7 +16,14 @@ ui <- fluidPage(
       tabsetPanel(
         tabPanel("Data",
                  verbatimTextOutput("data_info"),
-                 tableOutput("data_head"))
+                 tableOutput("data_head")),
+        tabPanel("Variables",
+                 selectInput("target", "Target variable (classes)", choices = NULL),
+                 checkboxGroupInput("active", "Explanatory (active) variables",
+                                    choices = NULL),
+                 checkboxGroupInput("illus", "Illustrative variables",
+                                    choices = NULL),
+                 verbatimTextOutput("var_info"))
       )
     )
   )
@@ -36,6 +43,40 @@ server <- function(input, output, session) {
   })
   
   output$data_head <- renderTable(head(data(), 10))
+  
+  # Cible par défaut : la première variable catégorielle du fichier
+  observeEvent(data(), {
+    d <- data()
+    cat_cols <- names(d)[vapply(d, is.factor, logical(1))]
+    default_target <- if (length(cat_cols) > 0) cat_cols[1] else names(d)[1]
+    updateSelectInput(session, "target", choices = names(d),
+                      selected = default_target)
+  })
+  
+  # Variables actives : toutes les variables sauf la cible
+  observeEvent(input$target, {
+    others <- setdiff(names(data()), input$target)
+    updateCheckboxGroupInput(session, "active", choices = others,
+                             selected = others)
+  })
+  
+  # Variables illustratives : ce qui n'est ni la cible ni actif
+  observeEvent(list(input$target, input$active), {
+    rest <- setdiff(names(data()), c(input$target, input$active))
+    updateCheckboxGroupInput(session, "illus", choices = rest,
+                             selected = intersect(input$illus, rest))
+  })
+  
+  output$var_info <- renderPrint({
+    req(input$target)
+    y <- data()[[input$target]]
+    cat("Target:", input$target, "-", nlevels(as.factor(y)), "classes\n")
+    print(table(y))
+    cat("\nActive variables (", length(input$active), "): ",
+        paste(input$active, collapse = ", "), "\n", sep = "")
+    cat("Illustrative variables (", length(input$illus), "): ",
+        paste(input$illus, collapse = ", "), "\n", sep = "")
+  })
 }
 
 shinyApp(ui, server)
