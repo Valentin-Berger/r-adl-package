@@ -71,10 +71,10 @@ test_that("predict_proba method is working correctly ", {
   adl <- ADL$new()
   adl$fit(eaux_train[, -1], eaux_train$TYPE)
   
-  proba <- adl$predict_proba(eaux_test[, -1])
+  probas <- adl$predict_proba(eaux_test[, -1])
   
-  expect_type(proba, "double")
-  expect_true(is.matrix(proba))
+  expect_type(probas, "double")
+  expect_true(is.matrix(probas))
 })
 
 test_that("predict requires a fitted model",{

@@ -102,7 +102,7 @@ ADL <- R6::R6Class("ADL",
                                                self$coefficients, 
                                                self$constants)
                        # Calcul des probabilités à partir des scores
-                       proba <-compute_proba(scores)
+                       probas <-compute_probas(scores)
                        return(probas)
                      }
                      ,

@@ -34,13 +34,15 @@ test_that("compute_score retourne bien un. objet du bon type et de la bonne long
   expect_length(scores, 3*9)
 })
 
-test_that("compute_proba retourne bien un objet du bon type et de la bonne longueur",{
-  probas <- compute_proba(scores)
+test_that("compute_probas retourne bien un objet du bon type et de la bonne longueur",{
+  scores <- compute_score(X_test, coefficients, constants)
+  probas <- compute_probas(scores)
   expect_type(probas, "double")
   expect_length(probas, 3*9)
 })
 
 test_that("predict_class retourne bien un objet du bon type et de bonne longueur",{
+  scores <- compute_score(X_test, coefficients, constants)
   class <- predict_class(scores, classes)
   expect_s3_class(class, "factor")
   expect_length(class, 9)
