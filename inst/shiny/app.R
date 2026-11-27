@@ -3,6 +3,8 @@ library(shiny)
 
 ui <- fluidPage(
   titlePanel("adlR - Linear Discriminant Analysis"),
+  tags$style("pre { white-space: pre; overflow-x: auto; }"),
+  
   sidebarLayout(
     sidebarPanel(
       fileInput("file", "Data file (CSV / TXT)",
@@ -12,6 +14,7 @@ ui <- fluidPage(
                    selected = "\t"),
       checkboxInput("header", "First row contains variable names", TRUE)
     ),
+    
     mainPanel(
       tabsetPanel(
         tabPanel("Data",
@@ -23,7 +26,12 @@ ui <- fluidPage(
                                     choices = NULL),
                  checkboxGroupInput("illus", "Illustrative variables",
                                     choices = NULL),
-                 verbatimTextOutput("var_info"))
+                 verbatimTextOutput("var_info")),
+        tabPanel("Model",
+                 checkboxInput("standardize", "Standardize numeric variables", FALSE),
+                 actionButton("fit", "Fit the model", class = "btn-primary"),
+                 hr(),
+                 verbatimTextOutput("model_summary"))
       )
     )
   )
@@ -76,6 +84,30 @@ server <- function(input, output, session) {
         paste(input$active, collapse = ", "), "\n", sep = "")
     cat("Illustrative variables (", length(input$illus), "): ",
         paste(input$illus, collapse = ", "), "\n", sep = "")
+  })
+  # Apprentissage : uniquement quand on clique sur le bouton
+  model <- eventReactive(input$fit, {
+    d <- data()
+    validate(need(length(input$active) > 0,
+                  "Select at least one explanatory variable."))
+    
+    tryCatch(
+      withCallingHandlers(
+        ADL$new(standardize = input$standardize)$fit(
+          d[, input$active, drop = FALSE], d[[input$target]]),
+        warning = function(w) {
+          showNotification(conditionMessage(w), type = "warning")
+          invokeRestart("muffleWarning")
+        }
+      ),
+      error = function(e) validate(need(FALSE, conditionMessage(e)))
+    )
+  })
+  
+  output$model_summary <- renderPrint({
+    old <- options(width = 200)
+    on.exit(options(old))
+    model()$summary(digits = 4)
   })
 }
 
