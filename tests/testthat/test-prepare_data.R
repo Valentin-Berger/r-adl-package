@@ -158,3 +158,56 @@ test_that("scale_numeric rejects constant variables", {
   X <- data.frame(a = c(1, 2, 3), b = c(5, 5, 5))
   expect_error(scale_numeric(X, c("a", "b")), "cannot be standardized: b")
 })
+test_that("prepare_new returns the training columns in the training order", {
+  tr <- prepare_train(eaux_train, "TYPE")
+  new <- eaux_test[, rev(names(eaux_test))]
+  Xn <- prepare_new(new, tr$prep)
+  
+  expect_true(is.matrix(Xn))
+  expect_equal(colnames(Xn), colnames(tr$X))
+  expect_equal(nrow(Xn), 50)
+})
+
+test_that("prepare_new reproduces the training matrix, standardization included", {
+  tr <- prepare_train(eaux_train, "TYPE", standardize = TRUE)
+  Xn <- prepare_new(eaux_train, tr$prep)
+  
+  expect_equal(unname(Xn), unname(tr$X))
+})
+
+test_that("prepare_new encodes categories with the training levels", {
+  skip_if_not_installed("palmerpenguins")
+  peng <- as.data.frame(palmerpenguins::penguins)
+  tr <- suppressWarnings(prepare_train(peng[, -8], "species"))
+  
+  new <- peng[peng$island == "Dream" & !is.na(peng$sex), ][1:3, ]
+  Xn <- prepare_new(new, tr$prep)
+  
+  expect_equal(colnames(Xn), colnames(tr$X))
+  expect_equal(unname(Xn[, "island_Dream"]), c(1, 1, 1))
+  expect_equal(unname(Xn[, "island_Torgersen"]), c(0, 0, 0))
+})
+
+test_that("prepare_new rejects incompatible new data", {
+  tr <- prepare_train(eaux_train, "TYPE")
+  
+  expect_error(prepare_new(eaux_test[, -2], tr$prep), "in new data: MEOH")
+  
+  bad_type <- eaux_test
+  bad_type$MEOH <- as.character(bad_type$MEOH)
+  expect_error(prepare_new(bad_type, tr$prep), "should be numeric: MEOH")
+  
+  bad_na <- eaux_test
+  bad_na$ACET[1] <- NA
+  expect_error(prepare_new(bad_na, tr$prep), "missing values")
+})
+
+test_that("prepare_new rejects unknown levels", {
+  skip_if_not_installed("palmerpenguins")
+  peng <- as.data.frame(palmerpenguins::penguins)
+  tr <- suppressWarnings(prepare_train(peng[, -8], "species"))
+  
+  new <- peng[1, ]
+  new$island <- factor("Paris")
+  expect_error(prepare_new(new, tr$prep), "Unknown level")
+})
