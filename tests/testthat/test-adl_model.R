@@ -59,3 +59,36 @@ test_that("print and summary display the model", {
   expect_output(print(m), "KIRSCH, MIRAB, POIRE")
   expect_output(m$summary(), "Classification functions")
 })
+
+test_that("predict method is working correctly",{
+  adl <- ADL$new()
+  adl$fit(eaux_train[, -1], eaux_train$TYPE)
+  y_pred <- adl$predict(eaux_test[,-1])
+  expect_s3_class(y_pred, "factor")
+})
+
+test_that("predict_proba method is working correctly ", {
+  adl <- ADL$new()
+  adl$fit(eaux_train[, -1], eaux_train$TYPE)
+  
+  proba <- adl$predict_proba(eaux_test[, -1])
+  
+  expect_type(proba, "double")
+  expect_true(is.matrix(proba))
+})
+
+test_that("predict requires a fitted model",{
+  adl <- ADL$new()
+  expect_error(
+    adl$predict(eaux_test[, -1]),
+    "model must be fitted"
+  )
+})
+
+test_that("predict_proba requires a fitted model",{
+  adl <- ADL$new()
+  expect_error(
+    adl$predict_proba(eaux_test[, -1]),
+    "model must be fitted"
+  )
+})
