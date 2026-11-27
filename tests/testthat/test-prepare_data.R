@@ -114,3 +114,47 @@ test_that("prepare_train requires 2 classes after removing missing values", {
   expect_error(suppressWarnings(prepare_train(df, "cl")), "At least 2 classes")
   expect_error(suppressWarnings(ADL$new()$fit(df["a"], df$cl)), "At least 2 classes")
 })
+test_that("encode_categorical creates K-1 indicators, first level as reference", {
+  X <- data.frame(n = 1:4, col = c("b", "a", "c", "a"))
+  enc <- encode_categorical(X, "col")
+  
+  expect_equal(names(enc$X), c("n", "col_b", "col_c"))
+  expect_equal(enc$X$col_b, c(1, 0, 0, 0))
+  expect_equal(enc$X$col_c, c(0, 0, 1, 0))
+  expect_equal(enc$levels$col, c("a", "b", "c"))
+})
+
+test_that("encode_categorical uses the given levels (prediction mode)", {
+  X <- data.frame(col = c("a", "a"))
+  enc <- encode_categorical(X, "col", levels_list = list(col = c("a", "b", "c")))
+  
+  expect_equal(names(enc$X), c("col_b", "col_c"))
+  expect_equal(enc$X$col_b, c(0, 0))
+})
+
+test_that("encode_categorical leaves data without categorical variables unchanged", {
+  X <- data.frame(a = 1:3)
+  expect_equal(encode_categorical(X, character(0))$X, X)
+})
+
+test_that("scale_numeric centers and scales numeric variables only", {
+  X <- data.frame(a = c(2, 4, 6), d = c(0, 1, 0))
+  sc <- scale_numeric(X, "a")
+  
+  expect_equal(sc$X$a, c(-1, 0, 1))
+  expect_equal(sc$X$d, c(0, 1, 0))
+  expect_equal(unname(sc$center), 4)
+  expect_equal(unname(sc$scale), 2)
+})
+
+test_that("scale_numeric reuses the given center and scale (prediction mode)", {
+  new <- data.frame(a = c(4, 8))
+  sc <- scale_numeric(new, "a", center = c(a = 4), scale = c(a = 2))
+  
+  expect_equal(sc$X$a, c(0, 2))
+})
+
+test_that("scale_numeric rejects constant variables", {
+  X <- data.frame(a = c(1, 2, 3), b = c(5, 5, 5))
+  expect_error(scale_numeric(X, c("a", "b")), "cannot be standardized: b")
+})
