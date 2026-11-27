@@ -62,3 +62,19 @@ test_that("print and summary display the model", {
   expect_output(print(m), "KIRSCH, MIRAB, POIRE")
   expect_output(m$summary(), "Classification functions")
 })
+test_that("standardization changes the coefficients but not the classification", {
+  scores <- function(m, X) {
+    Xn <- prepare_new(X, m$prep)
+    sweep(Xn %*% m$coefficients, 2, m$constants, "+")
+  }
+  
+  m_raw <- ADL$new()$fit(eaux_train[, -1], eaux_train$TYPE)
+  m_std <- ADL$new(standardize = TRUE)$fit(eaux_train[, -1], eaux_train$TYPE)
+  
+  s_raw <- scores(m_raw, eaux_test)
+  s_std <- scores(m_std, eaux_test)
+  
+  expect_false(isTRUE(all.equal(m_raw$coefficients, m_std$coefficients)))
+  expect_equal(apply(s_raw, 1, which.max), apply(s_std, 1, which.max))
+  expect_equal(s_raw - rowMeans(s_raw), s_std - rowMeans(s_std))
+})
