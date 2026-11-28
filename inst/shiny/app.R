@@ -52,6 +52,7 @@ ui <- fluidPage(
                            accept = c(".csv", ".txt", ".tsv", ".xlsx", ".xls")),
                  selectInput("newsheet", "Excel sheet (if any)", choices = NULL),
                  actionButton("predict", "Predict", class = "btn-primary"),
+                 downloadButton("download_pred", "Download predictions"),
                  hr(),
                  verbatimTextOutput("pred_info"),
                  tableOutput("pred_table"))
@@ -222,6 +223,16 @@ server <- function(input, output, session) {
   })
   
   output$pred_table <- renderTable(predictions()$table, digits = 4, na = "")
+  # Téléchargement du tableau des prédictions (fichier texte, tabulation)
+  output$download_pred <- downloadHandler(
+    filename = function() {
+      paste0("adlR_predictions_", Sys.Date(), ".txt")
+    },
+    content = function(file) {
+      write.table(predictions()$table, file, sep = "\t",
+                  row.names = FALSE, quote = FALSE, na = "")
+    }
+  )
 }
 
 shinyApp(ui, server)
