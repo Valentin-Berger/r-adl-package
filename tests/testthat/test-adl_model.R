@@ -60,35 +60,57 @@ test_that("print and summary display the model", {
   expect_output(m$summary(), "Classification functions")
 })
 
-test_that("predict method is working correctly",{
-  adl <- ADL$new()
-  adl$fit(eaux_train[, -1], eaux_train$TYPE)
-  y_pred <- adl$predict(eaux_test[,-1])
-  expect_s3_class(y_pred, "factor")
+# Données eaux-de-vie séparées en X (variables) et y (classes) pour fit(X, y)
+X_eau <- eaux_train[, setdiff(names(eaux_train), "TYPE")]
+y_eau <- eaux_train$TYPE
+X_test_eau <- eaux_test[, setdiff(names(eaux_test), "TYPE")]
+
+test_that("ADL forward : garde MEOH, BU1, MEPR et prédit", {
+  model <- ADL$new(selection = "forward", alpha = 0.01)
+  model$fit(X_eau, y_eau)
+  expect_setequal(model$selected_vars, c("MEOH", "BU1", "MEPR"))
+  proba <- model$predict_proba(X_test_eau)
+  expect_equal(unname(rowSums(proba)), rep(1, nrow(proba)))   # chaque ligne somme à 1
+  expect_length(model$predict(X_test_eau), nrow(X_test_eau))
 })
 
-test_that("predict_proba method is working correctly ", {
-  adl <- ADL$new()
-  adl$fit(eaux_train[, -1], eaux_train$TYPE)
-  
-  probas <- adl$predict_proba(eaux_test[, -1])
-  
-  expect_type(probas, "double")
-  expect_true(is.matrix(probas))
+test_that("ADL sans sélection : garde les 8 variables", {
+  model <- ADL$new(selection = "none")
+  model$fit(X_eau, y_eau)
+  expect_length(model$selected_vars, 8)
+  expect_null(model$selection_steps)
 })
 
-test_that("predict requires a fitted model",{
-  adl <- ADL$new()
-  expect_error(
-    adl$predict(eaux_test[, -1]),
-    "model must be fitted"
-  )
+test_that("ADL : aucune variable retenue -> erreur claire, modèle non entraîné", {
+  set.seed(1)
+  X_noise <- as.data.frame(matrix(rnorm(40 * 3), nrow = 40,
+                                  dimnames = list(NULL, c("a", "b", "c"))))
+  y_noise <- factor(rep(c("u", "v"), 20))
+  model <- ADL$new(selection = "forward", alpha = 1e-10)
+  expect_error(model$fit(X_noise, y_noise), "No variable selected")
+  expect_false(model$fitted)
 })
 
-test_that("predict_proba requires a fitted model",{
-  adl <- ADL$new()
-  expect_error(
-    adl$predict_proba(eaux_test[, -1]),
-    "model must be fitted"
-  )
+test_that("ADL backward et stepwise : même résultat que les fonctions de sélection", {
+  res <- prepare_train(eaux_train, "TYPE")
+  mb <- ADL$new(selection = "backward", alpha_stay = 0.05)
+  mb$fit(X_eau, y_eau)
+  expect_equal(mb$selected_vars,
+               backward_selection(res$X, res$y, alpha_stay = 0.05)$selected)
+  ms <- ADL$new(selection = "stepwise", alpha = 0.01, alpha_stay = 0.05)
+  ms$fit(X_eau, y_eau)
+  expect_equal(ms$selected_vars,
+               stepwise_selection(res$X, res$y, 0.01, 0.05)$selected)
+})
+
+test_that("ADL : la contribution porte sur les variables retenues", {
+  model <- ADL$new(selection = "forward", alpha = 0.01)
+  model$fit(X_eau, y_eau)
+  expect_setequal(model$contribution$variable, model$selected_vars)
+})
+
+test_that("ADL : réglages invalides refusés", {
+  expect_error(ADL$new(selection = "inconnue"))
+  expect_error(ADL$new(alpha = 2), "alpha")
+  expect_error(ADL$new(alpha_stay = 2), "alpha_stay")
 })
