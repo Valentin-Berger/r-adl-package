@@ -7,6 +7,8 @@ compute_score <- function(X ,coefficients, constants){
 
 # Calcule les probabilités à  partir des scores transformé par un softmax
 compute_probas<- function(scores){
+  # Limitation de la de la taille du score (peut produire des Nan si on dépasse 709.78)
+  scores <- scores - apply(scores, 1, max)
   probas <- exp(scores)
   probas <- probas/rowSums(probas)
   return(probas)
