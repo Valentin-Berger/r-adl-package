@@ -43,8 +43,11 @@ test_that("fit checks that X and y have the same length", {
 })
 
 test_that("fit handles mixed data with missing values (penguins)", {
+  skip_if_not_installed("palmerpenguins")
+  peng <- as.data.frame(palmerpenguins::penguins)
+  
   expect_warning(
-    mp <- ADL$new()$fit(penguins[, -c(1, 8)], penguins$species),
+    mp <- ADL$new()$fit(peng[, -c(1, 8)], peng$species),
     "11 observation"
   )
   expect_equal(mp$n_removed, 11)
@@ -58,6 +61,55 @@ test_that("print and summary display the model", {
   m <- ADL$new()$fit(eaux_train[, -1], eaux_train$TYPE)
   expect_output(print(m), "KIRSCH, MIRAB, POIRE")
   expect_output(m$summary(), "Classification functions")
+})
+test_that("standardization changes the coefficients but not the classification", {
+  scores <- function(m, X) {
+    Xn <- prepare_new(X, m$prep)
+    sweep(Xn %*% m$coefficients, 2, m$constants, "+")
+  }
+  
+  m_raw <- ADL$new()$fit(eaux_train[, -1], eaux_train$TYPE)
+  m_std <- ADL$new(standardize = TRUE)$fit(eaux_train[, -1], eaux_train$TYPE)
+  
+  s_raw <- scores(m_raw, eaux_test)
+  s_std <- scores(m_std, eaux_test)
+  
+  expect_false(isTRUE(all.equal(m_raw$coefficients, m_std$coefficients)))
+  expect_equal(apply(s_raw, 1, which.max), apply(s_std, 1, which.max))
+  expect_equal(s_raw - rowMeans(s_raw), s_std - rowMeans(s_std))
+})
+
+test_that("predict method is working correctly",{
+  adl <- ADL$new()
+  adl$fit(eaux_train[, -1], eaux_train$TYPE)
+  y_pred <- adl$predict(eaux_test[,-1])
+  expect_s3_class(y_pred, "factor")
+})
+
+test_that("predict_proba method is working correctly ", {
+  adl <- ADL$new()
+  adl$fit(eaux_train[, -1], eaux_train$TYPE)
+  
+  probas <- adl$predict_proba(eaux_test[, -1])
+  
+  expect_type(probas, "double")
+  expect_true(is.matrix(probas))
+})
+
+test_that("predict requires a fitted model",{
+  adl <- ADL$new()
+  expect_error(
+    adl$predict(eaux_test[, -1]),
+    "model must be fitted"
+  )
+})
+
+test_that("predict_proba requires a fitted model",{
+  adl <- ADL$new()
+  expect_error(
+    adl$predict_proba(eaux_test[, -1]),
+    "model must be fitted"
+  )
 })
 
 # Données eaux-de-vie séparées en X (variables) et y (classes) pour fit(X, y)
