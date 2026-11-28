@@ -1,5 +1,6 @@
 # Application Shiny du package adlR (issue #6)
 library(shiny)
+
 # Lecture d'un fichier texte (CSV, TXT) ou Excel, le texte devenant des facteurs
 read_data_file <- function(path, name, sep, header, sheet = NULL) {
   ext <- tolower(tools::file_ext(name))
@@ -41,12 +42,14 @@ ui <- fluidPage(
                  verbatimTextOutput("var_info")),
         tabPanel("Model",
                  checkboxInput("standardize", "Standardize numeric variables", FALSE),
+                 selectInput("selection", "Variable selection",
+                             choices = c("None" = "none", "Forward" = "forward",
+                                         "Backward" = "backward", "Stepwise" = "stepwise")),
+                 numericInput("alpha", "Significance level (selection)",
+                              value = 0.01, min = 0.001, max = 0.5, step = 0.01),
                  actionButton("fit", "Fit the model", class = "btn-primary"),
                  hr(),
-                 verbatimTextOutput("model_summary"),
-                 h4("Global significance (Wilks' Lambda)"),
-                 tableOutput("wilks_table"),
-                 textOutput("wilks_text")),
+                 verbatimTextOutput("model_summary")),
         tabPanel("Prediction",
                  fileInput("newfile", "New data to classify (same format)",
                            accept = c(".csv", ".txt", ".tsv", ".xlsx", ".xls")),
@@ -62,7 +65,8 @@ ui <- fluidPage(
 )
 
 server <- function(input, output, session) {
-  # Liste des feuilles quand un fichier Excel est choisi
+  
+  # ---- Données ----
   observeEvent(input$file, {
     ext <- tolower(tools::file_ext(input$file$name))
     sheets <- if (ext %in% c("xlsx", "xls")) readxl::excel_sheets(input$file$datapath) else character(0)
@@ -84,7 +88,7 @@ server <- function(input, output, session) {
   
   output$data_head <- renderTable(head(data(), 10))
   
-  # Cible par défaut : la première variable catégorielle du fichier
+  # ---- Variables ----
   observeEvent(data(), {
     d <- data()
     cat_cols <- names(d)[vapply(d, is.factor, logical(1))]
@@ -93,14 +97,12 @@ server <- function(input, output, session) {
                       selected = default_target)
   })
   
-  # Variables actives : toutes les variables sauf la cible
   observeEvent(input$target, {
     others <- setdiff(names(data()), input$target)
     updateCheckboxGroupInput(session, "active", choices = others,
                              selected = others)
   })
   
-  # Variables illustratives : ce qui n'est ni la cible ni actif
   observeEvent(list(input$target, input$active), {
     rest <- setdiff(names(data()), c(input$target, input$active))
     updateCheckboxGroupInput(session, "illus", choices = rest,
@@ -118,8 +120,8 @@ server <- function(input, output, session) {
         paste(input$illus, collapse = ", "), "\n", sep = "")
   })
   
-  # Apprentissage et tests : uniquement quand on clique sur le bouton
-  results <- eventReactive(input$fit, {
+  # ---- Modèle : uniquement quand on clique sur le bouton ----
+  model <- eventReactive(input$fit, {
     d <- data()
     validate(need(length(input$active) > 0,
                   "Select at least one explanatory variable."))
@@ -127,20 +129,16 @@ server <- function(input, output, session) {
     y <- d[[input$target]]
     
     tryCatch(
-      withCallingHandlers({
-        m <- ADL$new(standardize = input$standardize)$fit(X, y)
-        
-        # Matrice préparée utilisée par fit() : lignes complètes + recette du modèle
-        keep <- stats::complete.cases(X) & !is.na(y)
-        X_prep <- prepare_new(X[keep, , drop = FALSE], m$prep)
-        y_prep <- factor(y[keep], levels = m$classes)
-        
-        list(model = m, wilks = wilks_summary(X_prep, y_prep))
-      },
-      warning = function(w) {
-        showNotification(conditionMessage(w), type = "warning")
-        invokeRestart("muffleWarning")
-      }),
+      withCallingHandlers(
+        ADL$new(standardize = input$standardize,
+                selection = input$selection,
+                alpha = input$alpha,
+                alpha_stay = input$alpha)$fit(X, y),
+        warning = function(w) {
+          showNotification(conditionMessage(w), type = "warning")
+          invokeRestart("muffleWarning")
+        }
+      ),
       error = function(e) validate(need(FALSE, conditionMessage(e)))
     )
   })
@@ -148,22 +146,10 @@ server <- function(input, output, session) {
   output$model_summary <- renderPrint({
     old <- options(width = 200)
     on.exit(options(old))
-    results()$model$summary(digits = 4)
+    model()$summary(digits = 4)
   })
   
-  output$wilks_table <- renderTable({
-    w <- results()$wilks
-    w$df1 <- as.integer(w$df1)
-    w$df2 <- as.integer(w$df2)
-    w$p_value <- format.pval(w$p_value, digits = 4, eps = 1e-4, na.form = "")
-    w
-  }, digits = 4, na = "")
-  
-  output$wilks_text <- renderText({
-    w <- results()$wilks
-    interpret_wilks_test(w$p_value[w$test == "Rao"])
-  })
-  # Nouvelles données, lues avec les mêmes réglages que le fichier principal
+  # ---- Prédiction ----
   observeEvent(input$newfile, {
     ext <- tolower(tools::file_ext(input$newfile$name))
     sheets <- if (ext %in% c("xlsx", "xls")) readxl::excel_sheets(input$newfile$datapath) else character(0)
@@ -177,10 +163,9 @@ server <- function(input, output, session) {
                    input$sep, input$header, sheet)
   })
   
-  # Prédiction : uniquement quand on clique sur le bouton
   predictions <- eventReactive(input$predict, {
     validate(need(input$fit > 0, "Fit the model first (Model tab)."))
-    m <- results()$model
+    m <- model()
     nd <- new_data()
     vars <- m$prep$vars
     
@@ -223,7 +208,7 @@ server <- function(input, output, session) {
   })
   
   output$pred_table <- renderTable(predictions()$table, digits = 4, na = "")
-  # Téléchargement du tableau des prédictions (fichier texte, tabulation)
+  
   output$download_pred <- downloadHandler(
     filename = function() {
       paste0("adlR_predictions_", Sys.Date(), ".txt")
