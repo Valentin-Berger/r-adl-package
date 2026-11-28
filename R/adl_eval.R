@@ -1,4 +1,7 @@
 get_confusion_matrix <- function(y_pred, y_test){
+  classes <- union(levels(factor(y_test)), levels(factor(y_pred)))
+  y_test <- factor(y_test, levels = classes)
+  y_pred <- factor(y_pred, levels = classes)
   conf_matrix <- table(Actual = y_test, Predicted = y_pred)
   return(conf_matrix)
 }
@@ -70,7 +73,5 @@ classification_report <- function(conf_matrix){
   rownames(report)[(length(tp) + 2):(length(tp) + 3)] <-
     c("macro avg", "weighted avg")
   
-  return(report)
+  return(round(report, 2))
 }
-
-
