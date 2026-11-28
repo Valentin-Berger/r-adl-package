@@ -150,8 +150,24 @@ ADL <- R6::R6Class("ADL",
                        # Calcul des probabilités à partir des scores
                        probas <-compute_probas(scores)
                        return(probas)
-                     }
-                     ,
+                     },
+                     # Méthode réalisant la prédiction et qui affiche les indicateurs d'évaluation du modèle
+                     evaluate_model = function(X_test, y_test){
+                       # Verifier si le modèle a été entrainé
+                       if (!self$fitted) {
+                         stop("The model must be fitted before evaluating variables.")
+                       }
+                       # Appel de la méthode predict qui prépare les données de test et réalise la prédition
+                       y_pred <- self$predict(X_test)
+                       # Création de la matrice de confusion
+                       conf_matrix <- get_confusion_matrix(y_pred, y_test)
+                       # Création du rapport d'évaluation du modèle
+                       report <- classification_report(conf_matrix)
+                       return(list(
+                         confusion_matrix = conf_matrix,
+                         classification_report = report
+                       ))
+                     },
                      
                      # Affichage succinct du modèle
                      print = function(...) {
