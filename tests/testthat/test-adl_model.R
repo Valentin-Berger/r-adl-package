@@ -166,3 +166,38 @@ test_that("ADL : réglages invalides refusés", {
   expect_error(ADL$new(alpha = 2), "alpha")
   expect_error(ADL$new(alpha_stay = 2), "alpha_stay")
 })
+
+test_that("fit stores the Wilks Lambda and its tests (book values, DATA 2 TRAIN)", {
+  m <- ADL$new()$fit(eaux_train[, -1], eaux_train$TYPE)
+  
+  expect_s3_class(m$wilks, "data.frame")
+  expect_equal(m$wilks$test, c("Wilks' Lambda", "Bartlett", "Rao"))
+  expect_equal(round(m$wilks$statistic, 4), c(0.0667, 123.1845, 15.0761))
+  expect_equal(m$wilks$df1[2:3], c(16, 16))
+  expect_equal(m$wilks$df2[3], 84)
+})
+
+test_that("Wilks Lambda is computed on the selected variables (forward)", {
+  m <- ADL$new(selection = "forward")$fit(eaux_train[, -1], eaux_train$TYPE)
+  
+  expect_equal(round(m$wilks$statistic[1], 4), 0.1478)
+  expect_equal(m$wilks$df1[2], 6)
+})
+
+test_that("Wilks Lambda does not depend on standardization", {
+  m_raw <- ADL$new()$fit(eaux_train[, -1], eaux_train$TYPE)
+  m_std <- ADL$new(standardize = TRUE)$fit(eaux_train[, -1], eaux_train$TYPE)
+  
+  expect_equal(m_raw$wilks$statistic, m_std$wilks$statistic)
+})
+
+test_that("summary displays the global significance", {
+  m <- ADL$new()$fit(eaux_train[, -1], eaux_train$TYPE)
+  
+  expect_output(m$summary(), "Wilks' Lambda")
+  expect_output(m$summary(), "H0 rejected")
+})
+
+test_that("an unfitted model has no Wilks table", {
+  expect_null(ADL$new()$wilks)
+})

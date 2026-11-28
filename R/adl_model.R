@@ -24,7 +24,7 @@ ADL <- R6::R6Class("ADL",
                      selected_vars = NULL,    # noms des colonnes retenues par la sélection
                      selection_steps = NULL,  # tableau des étapes de la sélection
                      contribution = NULL,     # contribution de chaque variable retenue
-                     
+                     wilks = NULL,
                      initialize = function(standardize = FALSE, priors = NULL,
                                            na_action = c("omit", "fail"),
                                            selection = c("none", "forward", "backward", "stepwise"),
@@ -92,6 +92,9 @@ ADL <- R6::R6Class("ADL",
                        # Contribution de chaque variable retenue au modèle final
                        contribution <- variable_contribution(tr$X, tr$y)
                        
+                       # Significativité globale (Lambda de Wilks, Bartlett, Rao), issue #22
+                       wilks <- wilks_summary(tr$X, tr$y)
+                       
                        # Stockage des résultats dans le modèle
                        self$classes <- levels(tr$y)
                        self$prep <- tr$prep
@@ -106,6 +109,7 @@ ADL <- R6::R6Class("ADL",
                        self$selected_vars <- selected_vars       # colonnes retenues
                        self$selection_steps <- selection_steps   # étapes de la sélection
                        self$contribution <- contribution         # tableau de contribution
+                       self$wilks <- wilks                       # tableau de Wilks (issue #22)
                        self$fitted <- TRUE
                        
                        invisible(self)
@@ -204,6 +208,17 @@ ADL <- R6::R6Class("ADL",
                        
                        cat("\nClassification functions:\n")
                        print(round(rbind(self$coefficients, constant = self$constants), digits))
+                       
+                       # Significativité globale (issue #22)
+                       cat("\nGlobal significance (Wilks' Lambda):\n")
+                       w <- self$wilks
+                       p_rao <- w$p_value[w$test == "Rao"]
+                       w$statistic <- round(w$statistic, digits)
+                       w$df1 <- ifelse(is.na(w$df1), "", w$df1)
+                       w$df2 <- ifelse(is.na(w$df2), "", w$df2)
+                       w$p_value <- format.pval(w$p_value, digits = 4, eps = 1e-4, na.form = "")
+                       print(w, row.names = FALSE)
+                       cat(interpret_wilks_test(p_rao), "\n")
                        
                        # Pertinence des variables retenues
                        cat("\nVariable contribution (partial F test, most useful first):\n")
