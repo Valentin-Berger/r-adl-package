@@ -14,7 +14,6 @@ ui <- fluidPage(
                    selected = "\t"),
       checkboxInput("header", "First row contains variable names", TRUE)
     ),
-    
     mainPanel(
       tabsetPanel(
         tabPanel("Data",
@@ -31,7 +30,10 @@ ui <- fluidPage(
                  checkboxInput("standardize", "Standardize numeric variables", FALSE),
                  actionButton("fit", "Fit the model", class = "btn-primary"),
                  hr(),
-                 verbatimTextOutput("model_summary"))
+                 verbatimTextOutput("model_summary"),
+                 h4("Global significance (Wilks' Lambda)"),
+                 tableOutput("wilks_table"),
+                 textOutput("wilks_text"))
       )
     )
   )
@@ -85,21 +87,30 @@ server <- function(input, output, session) {
     cat("Illustrative variables (", length(input$illus), "): ",
         paste(input$illus, collapse = ", "), "\n", sep = "")
   })
-  # Apprentissage : uniquement quand on clique sur le bouton
-  model <- eventReactive(input$fit, {
+  
+  # Apprentissage et tests : uniquement quand on clique sur le bouton
+  results <- eventReactive(input$fit, {
     d <- data()
     validate(need(length(input$active) > 0,
                   "Select at least one explanatory variable."))
+    X <- d[, input$active, drop = FALSE]
+    y <- d[[input$target]]
     
     tryCatch(
-      withCallingHandlers(
-        ADL$new(standardize = input$standardize)$fit(
-          d[, input$active, drop = FALSE], d[[input$target]]),
-        warning = function(w) {
-          showNotification(conditionMessage(w), type = "warning")
-          invokeRestart("muffleWarning")
-        }
-      ),
+      withCallingHandlers({
+        m <- ADL$new(standardize = input$standardize)$fit(X, y)
+        
+        # Matrice préparée utilisée par fit() : lignes complètes + recette du modèle
+        keep <- stats::complete.cases(X) & !is.na(y)
+        X_prep <- prepare_new(X[keep, , drop = FALSE], m$prep)
+        y_prep <- factor(y[keep], levels = m$classes)
+        
+        list(model = m, wilks = wilks_summary(X_prep, y_prep))
+      },
+      warning = function(w) {
+        showNotification(conditionMessage(w), type = "warning")
+        invokeRestart("muffleWarning")
+      }),
       error = function(e) validate(need(FALSE, conditionMessage(e)))
     )
   })
@@ -107,7 +118,20 @@ server <- function(input, output, session) {
   output$model_summary <- renderPrint({
     old <- options(width = 200)
     on.exit(options(old))
-    model()$summary(digits = 4)
+    results()$model$summary(digits = 4)
+  })
+  
+  output$wilks_table <- renderTable({
+    w <- results()$wilks
+    w$df1 <- as.integer(w$df1)
+    w$df2 <- as.integer(w$df2)
+    w$p_value <- format.pval(w$p_value, digits = 4, eps = 1e-4, na.form = "")
+    w
+  }, digits = 4, na = "")
+  
+  output$wilks_text <- renderText({
+    w <- results()$wilks
+    interpret_wilks_test(w$p_value[w$test == "Rao"])
   })
 }
 
