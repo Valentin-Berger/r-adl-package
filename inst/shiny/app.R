@@ -33,7 +33,14 @@ ui <- fluidPage(
                  verbatimTextOutput("model_summary"),
                  h4("Global significance (Wilks' Lambda)"),
                  tableOutput("wilks_table"),
-                 textOutput("wilks_text"))
+                 textOutput("wilks_text")),
+        tabPanel("Prediction",
+                 fileInput("newfile", "New data to classify (same format)",
+                           accept = c(".csv", ".txt", ".tsv")),
+                 actionButton("predict", "Predict", class = "btn-primary"),
+                 hr(),
+                 verbatimTextOutput("pred_info"),
+                 tableOutput("pred_table"))
       )
     )
   )
@@ -133,6 +140,59 @@ server <- function(input, output, session) {
     w <- results()$wilks
     interpret_wilks_test(w$p_value[w$test == "Rao"])
   })
+  # Nouvelles données, lues avec les mêmes réglages que le fichier principal
+  new_data <- reactive({
+    req(input$newfile)
+    read.table(input$newfile$datapath, sep = input$sep, header = input$header,
+               stringsAsFactors = TRUE, check.names = FALSE)
+  })
+  
+  # Prédiction : uniquement quand on clique sur le bouton
+  predictions <- eventReactive(input$predict, {
+    validate(need(input$fit > 0, "Fit the model first (Model tab)."))
+    m <- results()$model
+    nd <- new_data()
+    vars <- m$prep$vars
+    
+    missing_vars <- setdiff(vars, names(nd))
+    validate(need(length(missing_vars) == 0,
+                  paste("Missing variable(s) in new data:",
+                        paste(missing_vars, collapse = ", "))))
+    
+    # On prédit les lignes complètes, les autres restent vides
+    keep <- stats::complete.cases(nd[, vars, drop = FALSE])
+    pred <- factor(rep(NA, nrow(nd)), levels = m$classes)
+    proba <- matrix(NA_real_, nrow(nd), length(m$classes),
+                    dimnames = list(NULL, m$classes))
+    
+    tryCatch({
+      if (any(keep)) {
+        X_new <- nd[keep, vars, drop = FALSE]
+        pred[keep] <- m$predict(X_new)
+        proba[keep, ] <- m$predict_proba(X_new)
+      }
+    }, error = function(e) validate(need(FALSE, conditionMessage(e))))
+    
+    res <- data.frame(predicted = pred, round(as.data.frame(proba), 4),
+                      check.names = FALSE)
+    illus <- intersect(input$illus, names(nd))
+    if (length(illus) > 0) {
+      res <- cbind(nd[, illus, drop = FALSE], res)
+    }
+    list(table = res, n = nrow(nd), n_skipped = sum(!keep))
+  })
+  
+  output$pred_info <- renderPrint({
+    p <- predictions()
+    cat(p$n - p$n_skipped, "observation(s) classified")
+    if (p$n_skipped > 0) {
+      cat(",", p$n_skipped, "skipped (missing values)")
+    }
+    cat("\n\nPredicted classes:\n")
+    print(table(p$table$predicted))
+  })
+  
+  output$pred_table <- renderTable(predictions()$table, digits = 4, na = "")
 }
 
 shinyApp(ui, server)
