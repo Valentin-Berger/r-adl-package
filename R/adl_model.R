@@ -5,6 +5,9 @@ ADL <- R6::R6Class("ADL",
                      standardize = NULL,
                      priors = NULL,
                      na_action = NULL,
+                     selection = NULL,        # méthode de sélection : "none", "forward", "backward", "stepwise"
+                     alpha = NULL,            # seuil d'entrée d'une variable (forward, stepwise)
+                     alpha_stay = NULL,       # seuil de maintien d'une variable (backward, stepwise)
                      
                      # Résultats de l'apprentissage (remplis par fit)
                      fitted = FALSE,
@@ -18,16 +21,26 @@ ADL <- R6::R6Class("ADL",
                      W = NULL,
                      coefficients = NULL,
                      constants = NULL,
-                     
+                     selected_vars = NULL,    # noms des colonnes retenues par la sélection
+                     selection_steps = NULL,  # tableau des étapes de la sélection
+                     contribution = NULL,     # contribution de chaque variable retenue
+                     wilks = NULL,
                      initialize = function(standardize = FALSE, priors = NULL,
-                                           na_action = c("omit", "fail")) {
+                                           na_action = c("omit", "fail"),
+                                           selection = c("none", "forward", "backward", "stepwise"),
+                                           alpha = 0.01, alpha_stay = 0.05) {
                        if (!is.logical(standardize) || length(standardize) != 1 ||
                            is.na(standardize)) {
                          stop("'standardize' must be TRUE or FALSE.")
                        }
+                       check_alpha_value(alpha, "alpha")            # refuse un seuil hors de ]0 ; 1[
+                       check_alpha_value(alpha_stay, "alpha_stay")  # idem pour le seuil de maintien
                        self$standardize <- standardize
                        self$priors <- priors
                        self$na_action <- match.arg(na_action)
+                       self$selection <- match.arg(selection)       # refuse toute méthode inconnue
+                       self$alpha <- alpha                          # mémorise le seuil d'entrée
+                       self$alpha_stay <- alpha_stay                # mémorise le seuil de maintien
                      },
                      
                      # Apprentissage : X = data.frame des variables actives, y = classes
@@ -48,14 +61,39 @@ ADL <- R6::R6Class("ADL",
                                            standardize = self$standardize,
                                            na_action = self$na_action)
                        
-                       # Proportions et barycentres (issue #3)
+                       # Proportions (issue #3)
                        pr <- compute_priors(tr$y, self$priors)
+                       
+                       # Sélection des variables
+                       selected_vars <- colnames(tr$X)          # par défaut : toutes les colonnes
+                       selection_steps <- NULL                  # pas d'étapes si aucune sélection
+                       if (self$selection != "none") {
+                         sel <- switch(self$selection,          # lance la méthode choisie
+                                       forward  = forward_selection(tr$X, tr$y, alpha = self$alpha),
+                                       backward = backward_selection(tr$X, tr$y, alpha_stay = self$alpha_stay),
+                                       stepwise = stepwise_selection(tr$X, tr$y, alpha_enter = self$alpha,
+                                                                     alpha_stay = self$alpha_stay))
+                         if (length(sel$selected) == 0) {       # aucune variable retenue : arrêt avec message clair
+                           stop("No variable selected (method: ", self$selection, ").")
+                         }
+                         tr$X <- tr$X[, sel$selected, drop = FALSE]   # ne garde que les colonnes retenues
+                         selected_vars <- sel$selected
+                         selection_steps <- sel$steps
+                       }
+                       
+                       # Barycentres (issue #3), calculés sur les variables retenues
                        G <- compute_barycenters(tr$X, tr$y)
                        
                        # Covariance intra-classes et coefficients (issue #8)
                        W <- compute_pooled_cov(tr$X, tr$y, G)
                        check_cov_matrix(W, ncol(tr$X))
                        cf <- compute_coefficients(W, G, pr$pi_k)
+                       
+                       # Contribution de chaque variable retenue au modèle final
+                       contribution <- variable_contribution(tr$X, tr$y)
+                       
+                       # Significativité globale (Lambda de Wilks, Bartlett, Rao), issue #22
+                       wilks <- wilks_summary(tr$X, tr$y)
                        
                        # Stockage des résultats dans le modèle
                        self$classes <- levels(tr$y)
@@ -68,6 +106,10 @@ ADL <- R6::R6Class("ADL",
                        self$W <- W
                        self$coefficients <- cf$coefficients
                        self$constants <- cf$constants
+                       self$selected_vars <- selected_vars       # colonnes retenues
+                       self$selection_steps <- selection_steps   # étapes de la sélection
+                       self$contribution <- contribution         # tableau de contribution
+                       self$wilks <- wilks                       # tableau de Wilks (issue #22)
                        self$fitted <- TRUE
                        
                        invisible(self)
@@ -80,6 +122,8 @@ ADL <- R6::R6Class("ADL",
                        }
                        # Préparation des données de test
                        X_test <-prepare_new(X, self$prep)
+                       # Ne garde que les colonnes retenues à l'apprentissage
+                       X_test <- X_test[, self$selected_vars, drop = FALSE]
                        # Calcul des score discriminants
                        scores <- compute_score(X_test, 
                                                self$coefficients, 
@@ -97,6 +141,8 @@ ADL <- R6::R6Class("ADL",
                        }
                        # Préparation des données de test
                        X_test <- prepare_new(X, self$prep)
+                       # Ne garde que les colonnes retenues à l'apprentissage
+                       X_test <- X_test[, self$selected_vars, drop = FALSE]
                        # Calcul des scores discriminants
                        scores <- compute_score(X_test, 
                                                self$coefficients, 
@@ -104,23 +150,6 @@ ADL <- R6::R6Class("ADL",
                        # Calcul des probabilités à partir des scores
                        probas <-compute_probas(scores)
                        return(probas)
-                     },
-                     # Méthode réalisant la prédiction et qui affiche les indicateurs d'évaluation du modèle
-                     evaluate_model = function(X_test, y_test){
-                       # Verifier si le modèle a été entrainé
-                       if (!self$fitted) {
-                         stop("The model must be fitted before evaluating variables.")
-                       }
-                       # Appel de la méthode predict qui prépare les données de test et réalise la prédition
-                       y_pred <- self$predict(X_test)
-                       # Création de la matrice de confusion
-                       conf_matrix <- get_confusion_matrix(y_pred, y_test)
-                       # Création du rapport d'évaluation du modèle
-                       report <- classification_report(conf_matrix)
-                       return(list(
-                         confusion_matrix = conf_matrix,
-                         classification_report = report
-                       ))
                      }
                      ,
                      
@@ -141,6 +170,20 @@ ADL <- R6::R6Class("ADL",
                        cat("\n")
                        cat("Variables    :", length(self$prep$vars), "->",
                            length(self$prep$columns), "columns after encoding\n")
+                       # Méthode de sélection et seuils utilisés
+                       thresholds <- switch(self$selection,
+                                            none = "",
+                                            forward = paste0(" (alpha = ", self$alpha, ")"),
+                                            backward = paste0(" (alpha_stay = ", self$alpha_stay, ")"),
+                                            stepwise = paste0(" (alpha = ", self$alpha,
+                                                              ", alpha_stay = ", self$alpha_stay, ")"))
+                       cat("Selection    :", self$selection, thresholds, sep = "")
+                       cat("\n")
+                       if (self$selection != "none") {
+                         cat("Kept columns :", length(self$selected_vars), "of",
+                             length(self$prep$columns), "-",
+                             paste(self$selected_vars, collapse = ", "), "\n")
+                       }
                        cat("Standardized :", self$standardize, "\n")
                        cat("Priors       :",
                            paste0(names(self$pi_k), " = ", round(self$pi_k, 4), collapse = ", "),
@@ -165,6 +208,27 @@ ADL <- R6::R6Class("ADL",
                        
                        cat("\nClassification functions:\n")
                        print(round(rbind(self$coefficients, constant = self$constants), digits))
+                       
+                       # Significativité globale (issue #22)
+                       cat("\nGlobal significance (Wilks' Lambda):\n")
+                       w <- self$wilks
+                       p_rao <- w$p_value[w$test == "Rao"]
+                       w$statistic <- round(w$statistic, digits)
+                       w$df1 <- ifelse(is.na(w$df1), "", w$df1)
+                       w$df2 <- ifelse(is.na(w$df2), "", w$df2)
+                       w$p_value <- format.pval(w$p_value, digits = 4, eps = 1e-4, na.form = "")
+                       print(w, row.names = FALSE)
+                       cat(interpret_wilks_test(p_rao), "\n")
+                       
+                       # Pertinence des variables retenues
+                       cat("\nVariable contribution (partial F test, most useful first):\n")
+                       print(self$contribution, digits = 4, row.names = FALSE)
+                       
+                       # Étapes de la sélection, s'il y en a eu
+                       if (!is.null(self$selection_steps) && nrow(self$selection_steps) > 0) {
+                         cat("\nSelection steps:\n")
+                         print(self$selection_steps, digits = 4, row.names = FALSE)
+                       }
                        
                        invisible(self)
                      }
