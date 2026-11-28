@@ -209,6 +209,17 @@ ADL <- R6::R6Class("ADL",
                        cat("\nClassification functions:\n")
                        print(round(rbind(self$coefficients, constant = self$constants), digits))
                        
+                       # Significativité globale (issue #22)
+                       cat("\nGlobal significance (Wilks' Lambda):\n")
+                       w <- self$wilks
+                       p_rao <- w$p_value[w$test == "Rao"]
+                       w$statistic <- round(w$statistic, digits)
+                       w$df1 <- ifelse(is.na(w$df1), "", w$df1)
+                       w$df2 <- ifelse(is.na(w$df2), "", w$df2)
+                       w$p_value <- format.pval(w$p_value, digits = 4, eps = 1e-4, na.form = "")
+                       print(w, row.names = FALSE)
+                       cat(interpret_wilks_test(p_rao), "\n")
+                       
                        # Pertinence des variables retenues
                        cat("\nVariable contribution (partial F test, most useful first):\n")
                        print(self$contribution, digits = 4, row.names = FALSE)
