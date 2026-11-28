@@ -1,5 +1,17 @@
 # Application Shiny du package adlR (issue #6)
 library(shiny)
+# Lecture d'un fichier texte (CSV, TXT) ou Excel, le texte devenant des facteurs
+read_data_file <- function(path, name, sep, header, sheet = NULL) {
+  ext <- tolower(tools::file_ext(name))
+  if (ext %in% c("xlsx", "xls")) {
+    d <- as.data.frame(readxl::read_excel(path, sheet = sheet, col_names = header))
+    d[] <- lapply(d, function(v) if (is.character(v)) factor(v) else v)
+    d
+  } else {
+    read.table(path, sep = sep, header = header,
+               stringsAsFactors = TRUE, check.names = FALSE)
+  }
+}
 
 ui <- fluidPage(
   titlePanel("adlR - Linear Discriminant Analysis"),
@@ -7,8 +19,9 @@ ui <- fluidPage(
   
   sidebarLayout(
     sidebarPanel(
-      fileInput("file", "Data file (CSV / TXT)",
-                accept = c(".csv", ".txt", ".tsv")),
+      fileInput("file", "Data file (CSV / TXT / XLSX)",
+                accept = c(".csv", ".txt", ".tsv", ".xlsx", ".xls")),
+      selectInput("sheet", "Excel sheet (if any)", choices = NULL),
       radioButtons("sep", "Separator",
                    choices = c(Tab = "\t", Semicolon = ";", Comma = ","),
                    selected = "\t"),
@@ -36,7 +49,8 @@ ui <- fluidPage(
                  textOutput("wilks_text")),
         tabPanel("Prediction",
                  fileInput("newfile", "New data to classify (same format)",
-                           accept = c(".csv", ".txt", ".tsv")),
+                           accept = c(".csv", ".txt", ".tsv", ".xlsx", ".xls")),
+                 selectInput("newsheet", "Excel sheet (if any)", choices = NULL),
                  actionButton("predict", "Predict", class = "btn-primary"),
                  hr(),
                  verbatimTextOutput("pred_info"),
@@ -47,10 +61,18 @@ ui <- fluidPage(
 )
 
 server <- function(input, output, session) {
+  # Liste des feuilles quand un fichier Excel est choisi
+  observeEvent(input$file, {
+    ext <- tolower(tools::file_ext(input$file$name))
+    sheets <- if (ext %in% c("xlsx", "xls")) readxl::excel_sheets(input$file$datapath) else character(0)
+    updateSelectInput(session, "sheet", choices = sheets)
+  })
+  
   data <- reactive({
     req(input$file)
-    read.table(input$file$datapath, sep = input$sep, header = input$header,
-               stringsAsFactors = TRUE, check.names = FALSE)
+    sheet <- if (is.null(input$sheet) || input$sheet == "") NULL else input$sheet
+    read_data_file(input$file$datapath, input$file$name,
+                   input$sep, input$header, sheet)
   })
   
   output$data_info <- renderPrint({
@@ -141,10 +163,17 @@ server <- function(input, output, session) {
     interpret_wilks_test(w$p_value[w$test == "Rao"])
   })
   # Nouvelles données, lues avec les mêmes réglages que le fichier principal
+  observeEvent(input$newfile, {
+    ext <- tolower(tools::file_ext(input$newfile$name))
+    sheets <- if (ext %in% c("xlsx", "xls")) readxl::excel_sheets(input$newfile$datapath) else character(0)
+    updateSelectInput(session, "newsheet", choices = sheets)
+  })
+  
   new_data <- reactive({
     req(input$newfile)
-    read.table(input$newfile$datapath, sep = input$sep, header = input$header,
-               stringsAsFactors = TRUE, check.names = FALSE)
+    sheet <- if (is.null(input$newsheet) || input$newsheet == "") NULL else input$newsheet
+    read_data_file(input$newfile$datapath, input$newfile$name,
+                   input$sep, input$header, sheet)
   })
   
   # Prédiction : uniquement quand on clique sur le bouton
