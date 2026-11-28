@@ -78,3 +78,36 @@ test_that("standardization changes the coefficients but not the classification",
   expect_equal(apply(s_raw, 1, which.max), apply(s_std, 1, which.max))
   expect_equal(s_raw - rowMeans(s_raw), s_std - rowMeans(s_std))
 })
+
+test_that("predict method is working correctly",{
+  adl <- ADL$new()
+  adl$fit(eaux_train[, -1], eaux_train$TYPE)
+  y_pred <- adl$predict(eaux_test[,-1])
+  expect_s3_class(y_pred, "factor")
+})
+
+test_that("predict_proba method is working correctly ", {
+  adl <- ADL$new()
+  adl$fit(eaux_train[, -1], eaux_train$TYPE)
+  
+  probas <- adl$predict_proba(eaux_test[, -1])
+  
+  expect_type(probas, "double")
+  expect_true(is.matrix(probas))
+})
+
+test_that("predict requires a fitted model",{
+  adl <- ADL$new()
+  expect_error(
+    adl$predict(eaux_test[, -1]),
+    "model must be fitted"
+  )
+})
+
+test_that("predict_proba requires a fitted model",{
+  adl <- ADL$new()
+  expect_error(
+    adl$predict_proba(eaux_test[, -1]),
+    "model must be fitted"
+  )
+})
