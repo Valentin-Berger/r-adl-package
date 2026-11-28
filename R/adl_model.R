@@ -104,6 +104,19 @@ ADL <- R6::R6Class("ADL",
                        # Calcul des probabilités à partir des scores
                        probas <-compute_probas(scores)
                        return(probas)
+                     },
+                     # Méthode réalisant la prédiction et qui affiche les indicateurs dlévaluation du modèle
+                     evaluate_model = function(X_test, y_test){
+                       if (!self$fitted) {
+                         stop("The model must be fitted before evaluating variables.")
+                       }
+                       y_pred <- self$predict(X_test)
+                       conf_matrix <- get_confusion_matrix(y_pred, y_test)
+                       report <- classification_report(conf_matrix)
+                       return(list(
+                         confusion_matrix = conf_matrix,
+                         classification_report = report
+                       ))
                      }
                      ,
                      
