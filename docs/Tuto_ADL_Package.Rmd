@@ -18,7 +18,7 @@ library(devtools)
 
 Then, proceed to the repository installation thanks to this command with only this part of the repository link "OWNER/REPO_NAME"
 ```{r}
-pak::pak("Valentin-Berger/r-adl-package")
+pak::pak("adlR-SISE/r-adl-package")
 ```
 The last installation step is to load the Package on RStudio
 ```{r}
