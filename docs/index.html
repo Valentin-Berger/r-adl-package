@@ -378,12 +378,21 @@ followng commands in your RStudio Console</p>
 library(devtools)</code></pre>
 <p>Then, proceed to the repository installation thanks to this command
 with only this part of the repository link “OWNER/REPO_NAME”</p>
-<pre class="r"><code>pak::pak(&quot;Valentin-Berger/r-adl-package&quot;)</code></pre>
+<pre class="r"><code>pak::pak(&quot;adlR-SISE/r-adl-package&quot;)</code></pre>
 <pre><code>## ℹ Loading metadata database✔ Loading metadata database ... done
 ##  
 ## → Package library at &#39;/Library/Frameworks/R.framework/Versions/4.5-arm64/Resources/library&#39;.
-## ℹ No downloads are needed
-## ✔ 1 pkg + 1 dep: kept 2 [5.9s]</code></pre>
+## → Will update 1 package.
+## → Will download 1 package with unknown size.
+## + adlR 0.0.1 → 0.0.1 👷🏾‍♂️🔧 ⬇ (GitHub: ccdeeb6)
+## ℹ Getting 1 pkg with unknown size
+## ✔ Got adlR 0.0.1 (source) (6.28 MB)
+## ℹ Packaging adlR 0.0.1
+## ✔ Packaged adlR 0.0.1 (939ms)
+## ℹ Building adlR 0.0.1
+## ✔ Built adlR 0.0.1 (1.2s)
+## ✔ Installed adlR 0.0.1 (github::adlR-SISE/r-adl-package@ccdeeb6) (26ms)
+## ✔ 1 pkg + 1 dep: kept 1, upd 1, dld 1 (NA B) [11.3s]</code></pre>
 <p>The last installation step is to load the Package on RStudio</p>
 <pre class="r"><code>library(adlR)</code></pre>
 </div>
