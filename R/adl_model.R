@@ -1,3 +1,90 @@
+#' Predictive linear discriminant analysis (R6 class)
+#'
+#' @description
+#' \code{ADL} is an R6 class that fits a predictive linear discriminant analysis
+#' (LDA) computed from its statistical formulas. It follows the scikit-learn
+#' style: create the model with \code{ADL$new()}, fit it with
+#' \code{$fit(X, y)}, then classify new observations with \code{$predict(X)} and
+#' \code{$predict_proba(X)}. Categorical predictors are automatically encoded
+#' into 0/1 indicators (the first level being the reference), observations with
+#' missing values can be removed, and a stepwise variable selection based on
+#' Wilks' Lambda can be applied.
+#'
+#' @section Constructor:
+#' \preformatted{ADL$new(standardize = FALSE, priors = NULL,
+#'         na_action = c("omit", "fail"),
+#'         selection = c("none", "forward", "backward", "stepwise"),
+#'         alpha = 0.01, alpha_stay = 0.05)}
+#' \describe{
+#'   \item{\code{standardize}}{Logical. If \code{TRUE}, numeric predictors are
+#'     centered and scaled. The predicted classes are unchanged; only the
+#'     coefficients change (they become comparable between variables).}
+#'   \item{\code{priors}}{\code{NULL} (class proportions of the training sample)
+#'     or a numeric vector of prior probabilities, one per class, summing to 1.
+#'     It can be named by class.}
+#'   \item{\code{na_action}}{\code{"omit"} removes the observations with missing
+#'     values (with a warning); \code{"fail"} stops with an error.}
+#'   \item{\code{selection}}{Variable selection method: \code{"none"},
+#'     \code{"forward"}, \code{"backward"} or \code{"stepwise"}.}
+#'   \item{\code{alpha}}{Significance level for a variable to enter the model
+#'     (forward and stepwise selection).}
+#'   \item{\code{alpha_stay}}{Significance level for a variable to stay in the
+#'     model (backward and stepwise selection).}
+#' }
+#'
+#' @section Methods:
+#' \describe{
+#'   \item{\code{$fit(X, y)}}{Fits the model. \code{X} is a data frame of the
+#'     active explanatory variables (numeric and/or categorical) and \code{y} a
+#'     vector (factor) of classes with at least 2 levels. Returns the model
+#'     invisibly, so that calls can be chained.}
+#'   \item{\code{$predict(X)}}{Returns a factor with the predicted class of each
+#'     row of \code{X}. \code{X} must contain the variables used in
+#'     \code{fit()}; extra columns are ignored.}
+#'   \item{\code{$predict_proba(X)}}{Returns a matrix of membership
+#'     probabilities, with one row per observation and one column per class.}
+#'   \item{\code{$evaluate_model(X_test, y_test)}}{Predicts \code{X_test} and
+#'     compares the predictions with the observed classes \code{y_test}.
+#'     Returns a list with \code{confusion_matrix} (observed classes in rows,
+#'     predicted classes in columns) and \code{classification_report}
+#'     (precision, recall, F1-score, accuracy).}
+#'   \item{\code{$print()}}{Prints a short description of the model.}
+#'   \item{\code{$summary(digits = 6)}}{Prints the detailed results: class sizes
+#'     and priors, class barycenters, classification functions (coefficients
+#'     and constants), Wilks' Lambda with the Bartlett and Rao tests, the
+#'     contribution of each variable (partial F test) and, if a selection was
+#'     used, its steps.}
+#' }
+#'
+#' @section Fields:
+#' After \code{fit()}, the model exposes in particular: \code{classes},
+#' \code{n_k} and \code{pi_k} (class sizes and priors), \code{barycenters},
+#' \code{W} (pooled within-class covariance matrix), \code{coefficients} (one
+#' column per class), \code{constants}, \code{selected_vars},
+#' \code{contribution}, \code{selection_steps} and \code{wilks}.
+#'
+#' @references Rakotomalala R., \emph{Pratique de l'Analyse Discriminante
+#'   Lineaire}, Universite Lumiere Lyon 2.
+#'
+#' @format An \code{R6ClassGenerator} object.
+#'
+#' @examples
+#' # Fit the model on the brandy data
+#' model <- ADL$new()
+#' model$fit(eaux_train[, -1], eaux_train$TYPE)
+#' model
+#' model$summary(digits = 4)
+#'
+#' # Predict and evaluate on the test sample
+#' head(model$predict_proba(eaux_test[, -1]))
+#' model$evaluate_model(eaux_test[, -1], eaux_test$TYPE)$confusion_matrix
+#'
+#' # Forward selection of the variables
+#' fwd <- ADL$new(selection = "forward")$fit(eaux_train[, -1], eaux_train$TYPE)
+#' fwd$selected_vars
+#'
+#' @importFrom R6 R6Class
+#' @export
 # Classe R6 de l'analyse discriminante linéaire prédictive
 ADL <- R6::R6Class("ADL",
                    public = list(

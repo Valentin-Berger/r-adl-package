@@ -39,9 +39,9 @@ classification_report <- function(conf_matrix){
   
   # Moyennes pondérées
   weighted_avg <- c(
-    precision = weighted.mean(precision, support),
-    recall = weighted.mean(recall, support),
-    f1_score = weighted.mean(f1_score, support),
+    precision = stats::weighted.mean(precision, support),
+    recall = stats::weighted.mean(recall, support),
+    f1_score = stats::weighted.mean(f1_score, support),
     support = sum(support)
   )
   
