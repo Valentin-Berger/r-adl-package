@@ -65,7 +65,19 @@ ui <- fluidPage(
                  uiOutput("single_inputs"),
                  actionButton("predict_one", "Predict this observation",
                               class = "btn-primary"),
-                 verbatimTextOutput("single_result"))
+                 verbatimTextOutput("single_result")),
+        tabPanel("Evaluation",
+                 radioButtons("eval_on", "Evaluate the model on",
+                              choices = c("Training data (resubstitution)" = "train",
+                                          "New data file (Prediction tab)" = "new")),
+                 helpText("Resubstitution is optimistic: the model is evaluated on the data used to fit it. A test file not used for fitting, containing the target variable, gives an unbiased evaluation."),
+                 actionButton("evaluate", "Evaluate", class = "btn-primary"),
+                 hr(),
+                 h4("Confusion matrix (observed classes in rows, predicted in columns)"),
+                 tableOutput("conf_matrix"),
+                 textOutput("error_rate"),
+                 h4("Classification report"),
+                 tableOutput("class_report"))
       )
     )
   )
@@ -275,6 +287,54 @@ server <- function(input, output, session) {
     cat("Membership probabilities:\n")
     print(round(p$proba[1, ], 4))
   })
+  # ---- Évaluation ----
+  # Cible utilisée au moment de l'apprentissage (mémorisée au clic sur "Fit")
+  fitted_target <- reactiveVal(NULL)
+  observeEvent(input$fit, fitted_target(input$target))
+  
+  evaluation <- eventReactive(input$evaluate, {
+    validate(need(input$fit > 0, "Fit the model first (Model tab)."))
+    m <- model()
+    target <- fitted_target()
+    
+    if (input$eval_on == "train") {
+      d <- data()
+    } else {
+      validate(need(!is.null(input$newfile),
+                    "Load a new data file in the Prediction tab."))
+      d <- new_data()
+    }
+    
+    vars <- m$prep$vars
+    missing_vars <- setdiff(c(vars, target), names(d))
+    validate(need(length(missing_vars) == 0,
+                  paste("Missing variable(s) in the data:",
+                        paste(missing_vars, collapse = ", "))))
+    
+    # On évalue les lignes complètes (variables du modèle et vraie classe)
+    keep <- stats::complete.cases(d[, vars, drop = FALSE]) & !is.na(d[[target]])
+    validate(need(any(keep), "No complete observation to evaluate."))
+    
+    tryCatch(
+      m$evaluate_model(d[keep, vars, drop = FALSE], d[[target]][keep]),
+      error = function(e) validate(need(FALSE, conditionMessage(e)))
+    )
+  })
+  
+  output$conf_matrix <- renderTable({
+    as.data.frame.matrix(evaluation()$confusion_matrix)
+  }, rownames = TRUE)
+  
+  output$error_rate <- renderText({
+    acc <- evaluation()$classification_report["accuracy", "f1_score"]
+    paste0("Accuracy: ", round(acc, 4), "  -  Error rate: ", round(1 - acc, 4))
+  })
+  
+  output$class_report <- renderTable({
+    r <- evaluation()$classification_report
+    r$support <- as.integer(r$support)
+    r
+  }, rownames = TRUE, digits = 2, na = "")
 }
 
 shinyApp(ui, server)
