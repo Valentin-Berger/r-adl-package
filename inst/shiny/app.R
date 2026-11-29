@@ -15,14 +15,14 @@ read_data_file <- function(path, name, sep, header, sheet = NULL) {
 }
 
 ui <- fluidPage(
-  titlePanel("adlR - Linear Discriminant Analysis"),
-  tags$style("pre { white-space: pre; overflow-x: auto; }"),
+  theme = bslib::bs_theme(bootswatch = "flatly"),
   
   sidebarLayout(
     sidebarPanel(
       fileInput("file", "Data file (CSV / TXT / XLSX)",
                 accept = c(".csv", ".txt", ".tsv", ".xlsx", ".xls")),
-      selectInput("sheet", "Excel sheet (if any)", choices = NULL),
+      conditionalPanel("output.is_excel",
+                       selectInput("sheet", "Excel sheet", choices = NULL)),
       radioButtons("sep", "Separator",
                    choices = c(Tab = "\t", Semicolon = ";", Comma = ","),
                    selected = "\t"),
@@ -53,7 +53,8 @@ ui <- fluidPage(
         tabPanel("Prediction",
                  fileInput("newfile", "New data to classify (same format)",
                            accept = c(".csv", ".txt", ".tsv", ".xlsx", ".xls")),
-                 selectInput("newsheet", "Excel sheet (if any)", choices = NULL),
+                 conditionalPanel("output.is_excel_new",
+                                  selectInput("newsheet", "Excel sheet", choices = NULL)),
                  actionButton("predict", "Predict", class = "btn-primary"),
                  downloadButton("download_pred", "Download predictions"),
                  hr(),
@@ -84,7 +85,14 @@ ui <- fluidPage(
 )
 
 server <- function(input, output, session) {
-  
+  # Le fichier choisi est-il un fichier Excel ? (sert à afficher la liste des feuilles)
+  is_excel_file <- function(f) {
+    !is.null(f) && tolower(tools::file_ext(f$name)) %in% c("xlsx", "xls")
+  }
+  output$is_excel <- reactive(is_excel_file(input$file))
+  output$is_excel_new <- reactive(is_excel_file(input$newfile))
+  outputOptions(output, "is_excel", suspendWhenHidden = FALSE)
+  outputOptions(output, "is_excel_new", suspendWhenHidden = FALSE)
   # ---- Données ----
   observeEvent(input$file, {
     ext <- tolower(tools::file_ext(input$file$name))
@@ -233,7 +241,11 @@ server <- function(input, output, session) {
       paste0("adlR_predictions_", Sys.Date(), ".txt")
     },
     content = function(file) {
-      write.table(predictions()$table, file, sep = "\t",
+      res <- predictions()$table
+      res[] <- lapply(res, function(v) {
+        if (is.numeric(v)) formatC(v, format = "f", digits = 4) else v
+      })
+      write.table(res, file, sep = "\t",
                   row.names = FALSE, quote = FALSE, na = "")
     }
   )
