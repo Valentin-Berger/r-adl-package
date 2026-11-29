@@ -1,0 +1,218 @@
+---
+title: "Tutorial - adlR Package"
+author: "Valentin Berger, Nicole Ngejeje, Nouhayla Bouaouich"
+date: "2026-11-29"
+output: html_document
+---
+
+# Introduction
+In this tutorial, you are going to learn how to use the adlR Package. ADL or LDA in english means Linear Discriminant Analysis, which is a spervised machine learning method that leads to classified data in several classes supported by explanatory variables. This classification is based on the study of the characteristics of each class in order to determine discriminant functions that best distinguish between the groups : We use the barycenters of each ones and the interclass covariance matrix to build classification functions. These functions are then used to classifiend non labelised data. 
+
+# Intallation
+To install the package, using devtools is recomanded. 
+Run the followng commands in your RStudio Console
+```{r eval = FALSE}
+install.packages("devtools")
+library(devtools)
+```
+
+Then, proceed to the repository installation thanks to this command with only this part of the repository link "OWNER/REPO_NAME"
+```{r}
+pak::pak("Valentin-Berger/r-adl-package")
+```
+The last installation step is to load the Package on RStudio
+```{r}
+library(adlR)
+```
+# Using tha adlR package with R Code
+## Loading the datasets
+The package includes training and testing datasets in its `inst/extdata` directory.
+```{r}
+data_path <- system.file(
+  "extdata",
+  package = "adlR"
+)
+```
+We can then load the datasets : 
+```{r}
+eaux_train <- read.csv(file.path(data_path, "eaux_train.txt"), sep = "\t")
+eaux_test <- read.csv(file.path(data_path, "eaux_test.txt"), sep = "\t")
+head(eaux_train)
+```
+The TYPE column represents the target variable. We separate it from the explanatory variables:
+```{r}
+X_train <- eaux_train[,-1]
+y_train <- eaux_train$TYPE
+
+X_test <- eaux_test[,-1]
+y_test <- eaux_test$TYPE
+```
+## Initialize and instance of adlR
+
+An ADL model can be initialized with different variable selection methods.
+The following parameters are available:
+
+| Parameter | Description | Possible values |
+|:---:|:---:|:---:|
+| `standarzide` |Standardize data|`FALSE` (default), `TRUE`|
+| `selection` |Variable selection method.|`"none"` (default), `"forward"`, `"backward"`|
+| `alpha` |Significance threshold for adding a variable.|Between 0 and 1 (default : 0.1)|
+| `alpha_stay`|Significance threshold for keeping a variable.|Between 0 and 1 (default : 0.05)|
+
+By default, no variable selection is performed.
+For example, we can initialize a model without variable selection:
+```{r}
+adl <- ADL$new()
+```
+
+Alternatively, forward selection can be enabled:
+```{r}
+adl <- ADL$new(
+  standardize=TRUE,
+  selection = "forward",
+  alpha = 0.1
+)
+```
+
+
+## Fitting the model
+The `fit()` method trains the model using the training dataset.
+It estimates the statistical parameters required for classification, including class centroids, the pooled within-class covariance matrix and the discriminant functions.
+```{r}
+adl$fit(X = X_train, y = y_train)
+```
+The fitted model can then be used to classify new observations.
+
+## Prediction
+The `predict()` method assigns a predicted class to each observation in the test dataset.
+```{r}
+y_pred <- adl$predict(X = X_test)
+y_pred
+```
+The `predict_proba()` method returns the posterior probabilities associated with each class for every observation.
+```{r}
+probas <- adl$predict_proba(X = X_test)
+head(probas)
+```
+These probabilities represent the estimated probability of an observation belonging to each class.
+
+## View model caracteristics
+The package provides two methods to inspect the fitted model.
+
+### Detailed view
+The `summary()` method provides a detailed overview of the model and its characteristics.
+```{r}
+adl$summary()
+```
+### Brief overview
+The `print()` method displays a more concise representation of the model.
+```{r}
+adl$print()
+```
+
+
+
+## Evaluate the model
+The `evaluate_model()` method evaluates the model on a test dataset.
+It returns two main elements : 
+
+- `confusion_matrix` : compares the actual classes with the predicted classes.
+- `classification_report`: provides classification metrics such as precision, recall, F1-score and support.
+```{r}
+eval <- adl$evaluate_model(X_test = X_test, y_test = y_test)
+eval
+```
+
+# Graphical User Interface
+The `adlR` package also provides a Shiny application that offers a graphical interface to interact with the ADL model without having to write R code.
+
+```{r eval = FALSE}
+# Recover shyny app path
+app_path <- system.file(
+  "shiny",
+  package = "adlR"
+)
+# Launch the application
+shiny::runApp(app_path)
+```
+## Application Overview
+The application is divided into two main areas. The left-hand panel allows users to load the datasets required by the application (Figure 2), while the right-hand panel provides access to the model's main functionalities, including data visualization, variable selection, model fitting, prediction and evaluation (Figure 1).
+```{r, echo=FALSE, out.width="60%", fig.align="center"}
+knitr::include_graphics("images/App_overview.png")
+```
+<div align="center">
+  <p>Figure 1 – Application Overview</p>
+  <br>
+</div>
+
+```{r, echo=FALSE, out.width="20%", fig.align="center"}
+knitr::include_graphics("images/Import_Data.png")
+```
+<div align="center">
+  <p>Figure 2 – File selction menu</p>
+  <br>
+</div>
+
+## Data selection
+<div align="left">
+<p>The data selection tab allows users to explore the available dataset (Figure 3). Variable tab allows to  select the target variable, the explanatory variables used to train the model (Figure 4).</p>
+</div>
+
+```{r, echo=FALSE, out.width="60%", fig.align="center"}
+knitr::include_graphics("images/Data_tab.png")
+```
+<div align="center">
+  <p>Figure 3 – Data visualization tab</p>
+  <br>
+</div>
+
+```{r, echo=FALSE, out.width="60%", fig.align="center"}
+knitr::include_graphics("images/Variables_tab.png")
+```
+<div align="center">
+  <p>Figure 4 – Variables selection tab</p>
+  <br>
+</div>
+
+## Model configuration and fitting
+<div align="left">
+<p>In the Model tab, users can configure the model parameters, choose a variable selection method and launch the fitting process. Once the model has been trained, a summary of its main characteristics is displayed in the application (Figure 5).</p>
+</div>
+```{r, echo=FALSE, out.width="60%", fig.align="center"}
+knitr::include_graphics("images/Model_tab.png")
+```
+<div align="center">
+  <p>Figure 5 – Model tab</p>
+  <br>
+</div>
+
+## Prediction
+<div align="left">
+<p>The Predict tab allows users to upload a test dataset and generate predictions using the fitted model. The predicted class and the corresponding class probabilities are displayed for each observation (Figure 6).</p>
+<p>The application also provides the possibility to predict a single observation by manually entering its explanatory variables (Figure 7).</p>
+</div>
+
+```{r, echo=FALSE, out.width="60%", fig.align="center"}
+knitr::include_graphics("images/Predict_tab.png")
+```
+<div align="center">
+  <p>Figure 6 – Predict several observations</p>
+  <br>
+</div>
+```{r, echo=FALSE, out.width="60%", fig.align="center"}
+knitr::include_graphics("images/Predict_single_obs.png")
+```
+<div align="center">
+  <p>Figure 7 – Predict a single observation</p>
+</div>
+## Model Evaluation
+<div align="left">
+<p>The Evaluation tab allows users to assess the model's performance using resubstitution, by evaluating it on the training dataset. The confusion matrix, classification report, overall accuracy and error rate are displayed (Figure 8).</p>
+</div>
+```{r, echo=FALSE, out.width="60%", fig.align="center"}
+knitr::include_graphics("images/Evaluation_tab.png")
+```
+<div align="center">
+  <p>Figure 8 – Evaluation tab</p>
+  <br>
+</div>
