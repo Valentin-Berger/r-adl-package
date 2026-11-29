@@ -379,20 +379,6 @@ library(devtools)</code></pre>
 <p>Then, proceed to the repository installation thanks to this command
 with only this part of the repository link “OWNER/REPO_NAME”</p>
 <pre class="r"><code>pak::pak(&quot;adlR-SISE/r-adl-package&quot;)</code></pre>
-<pre><code>## ℹ Loading metadata database✔ Loading metadata database ... done
-##  
-## → Package library at &#39;/Library/Frameworks/R.framework/Versions/4.5-arm64/Resources/library&#39;.
-## → Will update 1 package.
-## → Will download 1 package with unknown size.
-## + adlR 0.0.1 → 0.0.1 👷🏾‍♂️🔧 ⬇ (GitHub: ccdeeb6)
-## ℹ Getting 1 pkg with unknown size
-## ✔ Got adlR 0.0.1 (source) (6.28 MB)
-## ℹ Packaging adlR 0.0.1
-## ✔ Packaged adlR 0.0.1 (939ms)
-## ℹ Building adlR 0.0.1
-## ✔ Built adlR 0.0.1 (1.2s)
-## ✔ Installed adlR 0.0.1 (github::adlR-SISE/r-adl-package@ccdeeb6) (26ms)
-## ✔ 1 pkg + 1 dep: kept 1, upd 1, dld 1 (NA B) [11.3s]</code></pre>
 <p>The last installation step is to load the Package on RStudio</p>
 <pre class="r"><code>library(adlR)</code></pre>
 </div>
@@ -452,12 +438,12 @@ methods. The following parameters are available:</p>
 <td align="center"><code>selection</code></td>
 <td align="center">Variable selection method.</td>
 <td align="center"><code>&quot;none&quot;</code> (default),
-<code>&quot;forward&quot;</code>, <code>&quot;backward&quot;</code></td>
+<code>&quot;forward&quot;</code>, <code>&quot;backward&quot;, &quot;stepwise&quot;</code></td>
 </tr>
 <tr class="odd">
 <td align="center"><code>alpha</code></td>
 <td align="center">Significance threshold for adding a variable.</td>
-<td align="center">Between 0 and 1 (default : 0.1)</td>
+<td align="center">Between 0 and 1 (default : 0.01)</td>
 </tr>
 <tr class="even">
 <td align="center"><code>alpha_stay</code></td>
@@ -629,8 +615,16 @@ app_path &lt;- system.file(
   &quot;shiny&quot;,
   package = &quot;adlR&quot;
 )
+
+# install dependencies 
+install.packages(&quot;shiny&quot;)
+install.packages(&quot;readxl&quot;)
+install.packages(&quot;bslib&quot;)
+library(shiny)
+library(readxl)
+library(bslib)
 # Launch the application
-shiny::runApp(app_path)</code></pre>
+runApp(app_path)</code></pre>
 <div id="application-overview" class="section level2">
 <h2>Application Overview</h2>
 The application is divided into two main areas. The left-hand panel

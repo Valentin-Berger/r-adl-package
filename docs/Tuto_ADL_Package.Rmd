@@ -17,7 +17,7 @@ library(devtools)
 ```
 
 Then, proceed to the repository installation thanks to this command with only this part of the repository link "OWNER/REPO_NAME"
-```{r}
+```{r eval = FALSE}
 pak::pak("adlR-SISE/r-adl-package")
 ```
 The last installation step is to load the Package on RStudio
@@ -55,8 +55,8 @@ The following parameters are available:
 | Parameter | Description | Possible values |
 |:---:|:---:|:---:|
 | `standarzide` |Standardize data|`FALSE` (default), `TRUE`|
-| `selection` |Variable selection method.|`"none"` (default), `"forward"`, `"backward"`|
-| `alpha` |Significance threshold for adding a variable.|Between 0 and 1 (default : 0.1)|
+| `selection` |Variable selection method.|`"none"` (default), `"forward"`, `"backward", "stepwise"`|
+| `alpha` |Significance threshold for adding a variable.|Between 0 and 1 (default : 0.01)|
 | `alpha_stay`|Significance threshold for keeping a variable.|Between 0 and 1 (default : 0.05)|
 
 By default, no variable selection is performed.
@@ -132,8 +132,16 @@ app_path <- system.file(
   "shiny",
   package = "adlR"
 )
+
+# install dependencies 
+install.packages("shiny")
+install.packages("readxl")
+install.packages("bslib")
+library(shiny)
+library(readxl)
+library(bslib)
 # Launch the application
-shiny::runApp(app_path)
+runApp(app_path)
 ```
 ## Application Overview
 The application is divided into two main areas. The left-hand panel allows users to load the datasets required by the application (Figure 2), while the right-hand panel provides access to the model's main functionalities, including data visualization, variable selection, model fitting, prediction and evaluation (Figure 1).
