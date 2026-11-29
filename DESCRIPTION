@@ -17,10 +17,9 @@ Depends:
     R (>= 3.5)
 LazyData: true
 Suggests: 
+    MASS,
     palmerpenguins,
     readxl,
     shiny,
     testthat (>= 3.0.0)
 Config/testthat/edition: 3
-
-
