@@ -16,7 +16,8 @@ Imports:
 Depends: 
     R (>= 3.5)
 LazyData: true
-Suggests: 
+Suggests:
+    bslib, 
     MASS,
     palmerpenguins,
     readxl,
