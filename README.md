@@ -9,6 +9,6 @@ The complete tutorial covers package installation, model fitting, prediction, mo
 ## Installation
 ```{r}
 install.packages("devtools")
-devtools::install_github("Valentin-Berger/r-adl-package")
+devtools::install_github("adlR-SISE/r-adl-package")
 library(adlR)
 ```
