@@ -58,7 +58,14 @@ ui <- fluidPage(
                  downloadButton("download_pred", "Download predictions"),
                  hr(),
                  verbatimTextOutput("pred_info"),
-                 tableOutput("pred_table"))
+                 tableOutput("pred_table"),
+                 hr(),
+                 h4("Classify one observation"),
+                 helpText("Values are pre-filled with the median (numeric variables) or the first level (categorical variables) of the training data. Modify them before predicting. Variables marked 'not used by the model' were removed by the variable selection and have no effect on the prediction."),
+                 uiOutput("single_inputs"),
+                 actionButton("predict_one", "Predict this observation",
+                              class = "btn-primary"),
+                 verbatimTextOutput("single_result"))
       )
     )
   )
@@ -218,6 +225,56 @@ server <- function(input, output, session) {
                   row.names = FALSE, quote = FALSE, na = "")
     }
   )
+  # ---- Prédiction d'un individu saisi à la main ----
+  output$single_inputs <- renderUI({
+    m <- model()
+    d <- data()
+    sel <- m$selected_vars
+    lapply(m$prep$vars, function(v) {
+      id <- paste0("one_", make.names(v))
+      if (v %in% m$prep$types$categorical) {
+        used <- any(paste0(v, "_", m$prep$levels[[v]][-1]) %in% sel)
+      } else {
+        used <- v %in% sel
+      }
+      label <- if (used) v else paste(v, "(not used by the model)")
+      
+      if (v %in% m$prep$types$categorical) {
+        selectInput(id, label, choices = m$prep$levels[[v]])
+      } else {
+        numericInput(id, label, value = round(stats::median(d[[v]], na.rm = TRUE), 4))
+      }
+    })
+  })
+  
+  single_pred <- eventReactive(input$predict_one, {
+    m <- model()
+    vars <- m$prep$vars
+    one <- lapply(vars, function(v) {
+      val <- input[[paste0("one_", make.names(v))]]
+      validate(need(!is.null(val) && !is.na(val) && val != "",
+                    paste("Please enter a value for", v)))
+      if (v %in% m$prep$types$categorical) {
+        factor(val, levels = m$prep$levels[[v]])
+      } else {
+        as.numeric(val)
+      }
+    })
+    names(one) <- vars
+    X1 <- as.data.frame(one, check.names = FALSE)
+    
+    tryCatch(
+      list(class = m$predict(X1), proba = m$predict_proba(X1)),
+      error = function(e) validate(need(FALSE, conditionMessage(e)))
+    )
+  })
+  
+  output$single_result <- renderPrint({
+    p <- single_pred()
+    cat("Predicted class:", as.character(p$class), "\n\n")
+    cat("Membership probabilities:\n")
+    print(round(p$proba[1, ], 4))
+  })
 }
 
 shinyApp(ui, server)
