@@ -112,6 +112,71 @@ test_that("predict_proba requires a fitted model",{
   )
 })
 
+test_that("evaluate_model requires a fitted model",{
+  adl <- ADL$new()
+  expect_error(
+    adl$evaluate_model(eaux_test[, -1], eaux_test[,1]),
+    "model must be fitted"
+  )
+})
+
+test_that("evaluate_model() évalue correctement le modèle", {
+  adl <- ADL$new()
+  adl$fit(eaux_train[, -1], eaux_train$TYPE)
+  
+  results <- adl$evaluate_model(eaux_test[, -1], eaux_test$TYPE)
+  
+  # Vérification de la structure du résultat
+  expect_type(results, "list")
+  expect_named(results, c("confusion_matrix", "classification_report"))
+  
+  # Vérification des dimensions de la matrice
+  expect_equal(
+    dim(results$confusion_matrix),
+    c(length(adl$classes), length(adl$classes))
+  )
+  
+  # Toutes les observations de test doivent être prises en compte
+  expect_equal(sum(results$confusion_matrix), nrow(eaux_test))
+  
+  # Vérification de la structure du rapport
+  expect_named(
+    results$classification_report,
+    c("precision", "recall", "f1_score", "support")
+  )
+  expect_equal(
+    rownames(results$classification_report),
+    c(adl$classes, "accuracy", "macro avg", "weighted avg")
+  )
+})
+
+test_that("evaluate_model() retourne les mêmes résultats que les fonctions individuelles", {
+  adl <- ADL$new()
+  adl$fit(eaux_train[, -1], eaux_train$TYPE)
+  
+  results <- adl$evaluate_model(eaux_test[, -1], eaux_test$TYPE)
+  
+  y_pred <- adl$predict(eaux_test[, -1])
+  conf_matrix <- get_confusion_matrix(y_pred, eaux_test$TYPE)
+  report <- classification_report(conf_matrix)
+  
+  expect_equal(results$confusion_matrix, conf_matrix)
+  expect_equal(results$classification_report, report)
+})
+
+test_that("evaluate_model() fonctionne avec une sélection de variables", {
+  adl <- ADL$new(selection = "forward")
+  adl$fit(eaux_train[, -1], eaux_train$TYPE)
+  
+  results <- adl$evaluate_model(eaux_test[, -1], eaux_test$TYPE)
+  
+  expect_equal(sum(results$confusion_matrix), nrow(eaux_test))
+  expect_equal(
+    nrow(results$confusion_matrix),
+    length(adl$classes)
+  )
+})
+
 # Données eaux-de-vie séparées en X (variables) et y (classes) pour fit(X, y)
 X_eau <- eaux_train[, setdiff(names(eaux_train), "TYPE")]
 y_eau <- eaux_train$TYPE
