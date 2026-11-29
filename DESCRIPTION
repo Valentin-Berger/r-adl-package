@@ -1,8 +1,10 @@
 Package: adlR
 Title: Predictive Linear Discriminant Analysis with R6
 Version: 0.0.1
-Authors@R: 
-    person("First", "Last", , "first.last@example.com", role = c("aut", "cre"))
+Authors@R: c(
+    person("Valentin", "Berger", role = "aut"),
+    person("Nicole", "Ngejeje", role = "aut"),
+    person("Nouhayla", "Bouaouich", role = c("aut", "cre"), email = "bouaouichnouhayla@gmail.com"))
 Description: Implements predictive linear discriminant analysis from its
     mathematical formulas, with an R6 class, variable selection, handling
     of categorical predictors and a Shiny application.
